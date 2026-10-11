@@ -30,9 +30,6 @@ lojas:
   - nome: Loja Privada 3
     url: https://www.lojaprivada3.example/
 
-  - nome: Loja Excluída
-    url: https://www.lojaexcluida.example/
-
   - nome: Elbe
     url: https://www.elbepolish.com.br/
 
