@@ -39,8 +39,9 @@ lojas:
   - nome: Loja Privada 2
     url: https://www.lojaprivada2.example/
 
-  - nome: Nothing Basic
+  - nome: Nothing Basic & Phoenix      # marca conjunta
     url: https://nothingbasicstore.com/
+    hashtag: [NothingBasic, Phoenix]
 
   - nome: Loja Privada 5
     url: https://www.lojaprivada5.example/
