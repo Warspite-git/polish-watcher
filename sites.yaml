@@ -33,21 +33,12 @@ avancado:
   max_paginas_produto: 15       # máx. de páginas de produto abertas por loja por rodada
 
 lojas:
-  - nome: Loja Privada 3
-    url: https://www.lojaprivada3.example/
-
-  - nome: Loja Excluída
-    url: https://lojaprivada4.example/
-
   - nome: Elbe
     url: https://www.elbepolish.com.br/
 
   - nome: Nothing Basic & Phoenix      # marca conjunta
     url: https://nothingbasicstore.com/
     hashtag: [NothingBasic, Phoenix]
-
-  - nome: Loja Privada 5
-    url: https://www.lojaprivada5.example/
 
   - nome: VMystic
     url: https://www.shopbyvm.com/
