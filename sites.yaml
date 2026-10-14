@@ -37,9 +37,6 @@ lojas:
   - nome: Elbe
     url: https://www.elbepolish.com.br/
 
-  - nome: Loja Privada 2
-    url: https://www.lojaprivada2.example/
-
   - nome: Nothing Basic & Phoenix      # marca conjunta
     url: https://nothingbasicstore.com/
     hashtag: [NothingBasic, Phoenix]

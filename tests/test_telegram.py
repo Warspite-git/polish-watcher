@@ -165,11 +165,11 @@ from monitor.telegram import buttons, hashtag, tags
 
 def test_hashtags():
     assert hashtag("Loja Privada 3") == "#LojaPrivada3"
-    assert hashtag("Loja Privada 2") == "#LojaPrivada2"
+    assert hashtag("Minha Loja de Esmaltes") == "#MinhaLojaDeEsmaltes"
     assert hashtag("Ésmalte Bónito!") == "#EsmalteBonito"
     assert hashtag("9 Lives") == "#Loja9Lives"
     assert tags(A(kind="restock", store="Loja Privada 5", store_url="")) == "#LojaPrivada5 #restock"
-    assert tags(A(kind="store_open", store="X", store_url="", store_tag="LojaPrivada2")) == "#LojaPrivada2 #lojaaberta"
+    assert tags(A(kind="store_open", store="X", store_url="", store_tag="MinhaMarca")) == "#MinhaMarca #lojaaberta"
 
 
 def test_urgency_and_stock_lines():
