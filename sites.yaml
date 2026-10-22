@@ -43,9 +43,6 @@ lojas:
   - nome: VMystic
     url: https://www.shopbyvm.com/
 
-  - nome: Loja Privada 6
-    url: https://www.lojaprivada6.example/
-
   # ------------------------------------------------------------------
   # Exemplo de loja com opções próprias (remova o "#" para usar):
   #
