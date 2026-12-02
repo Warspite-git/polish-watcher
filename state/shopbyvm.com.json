@@ -159,7 +159,7 @@
     "344314753": {"name": "SolarISA", "price": 80.0, "available": false, "stock": 0, "url": "https://www.shopbyvm.com/produtos/solarisa/", "first_seen": "2026-10-11"},
     "344314758": {"name": "GlamourISA", "price": 80.0, "available": true, "stock": 3, "url": "https://www.shopbyvm.com/produtos/glamourisa/", "first_seen": "2026-10-11"},
     "344400712": {"name": "Aura Stick", "price": 32.0, "available": false, "stock": 0, "url": "https://www.shopbyvm.com/produtos/aura-stick/", "first_seen": "2026-10-11"},
-    "344428636": {"name": "Exclusivo", "price": 85.0, "available": true, "stock": 9, "url": "https://www.shopbyvm.com/produtos/exclusivo/", "first_seen": "2026-10-11"},
+    "344428636": {"name": "Exclusivo", "price": 90.0, "available": true, "stock": 9, "url": "https://www.shopbyvm.com/produtos/exclusivo/", "first_seen": "2026-10-11"},
     "344682744": {"name": "Starlit Solstice", "price": 75.0, "available": false, "stock": 0, "url": "https://www.shopbyvm.com/produtos/starlit-solstice/", "first_seen": "2026-10-11", "missing": 2, "missing_since": "2026-11-02"},
     "344686382": {"name": "The Tower", "price": 79.0, "available": false, "stock": 0, "url": "https://www.shopbyvm.com/produtos/the-tower1/", "first_seen": "2026-10-11", "missing": 2, "missing_since": "2026-11-02"},
     "344893764": {"name": "Stormy Sunset", "price": 80.0, "available": true, "stock": 3, "url": "https://www.shopbyvm.com/produtos/stormy-sunset/", "first_seen": "2026-10-11", "nv": 1, "alert": {"at": "2026-11-29T17:45:24+00:00", "msgs": {"principal": 523, "privado": 697}}},
