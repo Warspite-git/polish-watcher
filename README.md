@@ -89,7 +89,7 @@ padrao:
 
 **Sobre os alertas:** dentro de `alertas`, a loja pode mudar só uma chave. As outras continuam vindo do `padrao`.
 
-> ⚠️ O estado de cada loja é salvo pelo **domínio** (ex.: `state/elbepolish.com.br.json`). Mudar o `nome` não tem problema. Já mudar a `url` para outro domínio faz a loja ganhar uma nova linha de base.
+> ⚠️ O estado de cada loja é salvo pelo **domínio** (ex.: `elbepolish.com.br.json`, no branch `estado`). Mudar o `nome` não tem problema. Já mudar a `url` para outro domínio faz a loja ganhar uma nova linha de base.
 
 ### Plataformas suportadas
 
@@ -118,7 +118,7 @@ Se aparecer "plataforma não reconhecida", a loja usa outra plataforma (Loja Int
 - **Educado com os sites.** User-Agent identificável, pausa entre requisições, timeout e novas tentativas com espera crescente. Cada loja é lida em paralelo com as outras, mas as requisições dentro da mesma loja são em sequência.
 - **Uma loja com erro não derruba as outras.** Se uma loja falhar 8 rodadas seguidas (~2h), chega um ⚠️ no Telegram.
 - **Varredura incompleta.** Se uma página falhar no meio, nenhum produto é considerado removido nessa rodada.
-- **Alertas que falham no envio** ficam em `state/_outbox.json` e são reenviados na rodada seguinte (por até 24h).
+- **Alertas que falham no envio** ficam em `_outbox.json` (no branch `estado`) e são reenviados na rodada seguinte (por até 24h).
 
 ---
 
@@ -149,9 +149,14 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install --require-hashes -r requirements.txt -r requirements-dev.txt
 
-python -m monitor                       # roda todas as lojas (envia alertas e salva o estado)
-python -m monitor run --store elbe      # só uma loja
+# o estado fica no branch "estado": baixe-o para a pasta state/ (uma vez só)
+git fetch origin estado
+git worktree add --detach state origin/estado
+# para pegar o estado mais recente do bot depois:
+git fetch origin estado && git -C state checkout --detach --force origin/estado
+
 python -m monitor run --dry-run         # mostra os alertas sem enviar e sem salvar nada
+python -m monitor run --dry-run --store elbe   # só uma loja
 python -m pytest -q                     # testes
 
 # Novidades dos últimos dias (só produtos novos: restocks passados não ficam registrados nas lojas)
@@ -163,7 +168,9 @@ python -m monitor recentes --dias 3 --enviar   # envia um alerta por produto, em
 - Restock: num produto disponível, troque `"available": true` por `false` e `"stock"` por `0`.
 - Produto novo: apague a linha do produto.
 
-Depois rode com `--dry-run` para ver o alerta, ou sem ele para receber no Telegram.
+Depois rode com `--dry-run` para ver o alerta, ou sem ele para receber no Telegram. Para desfazer: `git -C state checkout --force .`
+
+> Rodar localmente **sem** `--dry-run` envia alertas de verdade, mas o estado salvo fica só na sua pasta `state/`: o bot do GitHub não fica sabendo e manda os mesmos alertas de novo. Prefira `--dry-run`.
 
 ---
 
@@ -172,7 +179,7 @@ Depois rode com `--dry-run` para ver o alerta, ou sem ele para receber no Telegr
 O workflow `.github/workflows/monitor.yml`:
 
 - roda a cada 15 minutos e também manualmente (aba **Actions** → **Monitor de estoque** → **Run workflow**, com opção de rodar só uma loja ou em modo dry-run);
-- instala as dependências, roda o monitor e **commita o estado** (`state/`) se ele mudou. Isso também mantém o repositório ativo, porque o GitHub desliga agendamentos de repositórios sem atividade há 60 dias;
+- instala as dependências, roda o monitor e **grava o estado no branch `estado`** se ele mudou (veja a seção **Estado**). Como esses commits não vão mais para o `main`, uma vez por dia o workflow se reativa pela API: o GitHub desliga agendamentos de repositórios públicos sem atividade há 60 dias;
 - mostra um resumo por loja (produtos lidos, disponíveis, requisições, alertas) na página de cada execução.
 
 **Secrets necessários** (Settings → Secrets and variables → Actions):
@@ -222,7 +229,7 @@ Além do grupo principal, o monitor pode postar num **segundo grupo privado** qu
 Como o repositório é público, as lojas privadas **não ficam no `sites.yaml`**:
 
 - **`SITES_PRIVADOS`** (Secret): a lista delas, no mesmo formato de `lojas`, por exemplo `[{nome: Minha Loja, url: "https://www.minhaloja.com.br/"}]`;
-- **`STATE_KEY`** (Secret): chave que **criptografa** o estado dessas lojas (`state/p-….bin`, com nome de arquivo que não revela a loja);
+- **`STATE_KEY`** (Secret): chave que **criptografa** o estado dessas lojas (`p-….bin` no branch `estado`, com nome de arquivo que não revela a loja);
 - **`TELEGRAM_CHAT_ID_PRIVADO`** (Secret): o grupo privado.
 
 Nos logs públicos do Actions, as lojas privadas aparecem como "loja privada 1", "loja privada 2"…, sem nome, endereço nem produtos. A mensagem do commit não conta os alertas delas.
@@ -235,7 +242,7 @@ Para enviar novidades recentes ao grupo privado: `python -m monitor recentes --d
 
 - **Segredos** só no `.env` local (ignorado pelo git) e nos **Secrets** do GitHub. O token do bot nunca aparece nos logs: o código o remove de qualquer mensagem de erro, e o GitHub mascara os Secrets.
 - **Dependências com versão fixa e hash** (`requirements.txt` gerado com `pip-compile --generate-hashes`). Uma versão adulterada no PyPI não é instalada. O Dependabot abre PRs mensais com atualizações.
-- **Actions fixadas por SHA**, com permissões mínimas. O token com permissão de escrita só existe no passo que faz o push do estado, não no passo que roda o monitor.
+- **Actions fixadas por SHA**, com permissões mínimas. O token com permissão de escrita só existe nos passos que gravam o estado e mantêm o workflow ativo, não no passo que roda o monitor.
 - **Cada loja só acessa o próprio domínio**: redirecionamentos para outros sites são recusados. As respostas têm limite de 20 MB e 120 s.
 - **Textos vindos das lojas são higienizados**: nomes em uma linha só, sem caracteres de controle (evita injeção de comandos nos logs públicos do Actions), e escapados no HTML do Telegram.
 - **O bot só funciona no seu grupo.** Ele só envia para o `TELEGRAM_CHAT_ID`, não responde a comandos e não lê as conversas. Se alguém adicioná-lo a outro grupo, ele sai sozinho na rodada seguinte. Isso só acontece se ele estiver no grupo configurado; se o seu grupo virar supergrupo, ele reconhece o grupo novo como seu. Em **canais** ele não sai (pode ser o seu próprio canal sendo montado): só registra um aviso no log com o ID do canal. Para impedir até o convite, desligue no @BotFather: Bot Settings → Allow Groups → off.
@@ -254,9 +261,13 @@ pip-compile --generate-hashes --strip-extras --allow-unsafe -o requirements-dev.
 
 ## 🗂️ Estado
 
-- `state/<domínio>.json`: catálogo conhecido de cada loja, com um produto por linha (os diffs dos commits ficam legíveis).
-- Para **refazer a linha de base** de uma loja, apague o arquivo dela e faça commit.
-- `state/_outbox.json`: alertas aguardando reenvio (só existe quando algum envio falhou).
+O estado fica no branch **`estado`**, fora do `main`, com **um commit só**, que o bot substitui a cada rodada. Assim o histórico do código não se enche de commits automáticos e o repositório não cresce: os arquivos criptografados das lojas privadas são regravados inteiros quando mudam e não comprimem. O histórico do estado não é guardado; as mensagens no Telegram e os logs do Actions servem de registro.
+
+- `<domínio>.json`: catálogo conhecido de cada loja, com um produto por linha.
+- `p-….bin`: o mesmo, das lojas privadas, criptografado.
+- `_outbox.json`: alertas aguardando reenvio (só existe quando algum envio falhou).
+- Para **refazer a linha de base** de uma loja, apague o arquivo dela no branch `estado` (no GitHub: troque o branch para `estado`, abra o arquivo, **⋯ → Delete file**). O bot parte do seu commit na rodada seguinte.
+- Se o branch `estado` sumir ou ficar vazio, o monitor para com erro, em vez de recomeçar todas as lojas do zero sem avisar.
 
 ---
 
@@ -281,5 +292,6 @@ Toda a lógica de comparação, alertas, Telegram e estado é compartilhada.
 | "plataforma não reconhecida" | Defina `plataforma:` no `sites.yaml` ou crie um adaptador |
 | "nenhum produto encontrado na listagem" | A loja Nuvemshop está vazia ou usa outro caminho. Tente `caminho_listagem: /productos/` (lojas em espanhol) |
 | "linha de base adiada" | A primeira leitura falhou no meio; ela será refeita na próxima rodada |
-| Muitos alertas repetidos | Verifique se o commit do estado está funcionando (passo "Salvar estado" no Actions) |
+| Muitos alertas repetidos | Verifique se o passo "Salvar estado (branch estado)" do Actions está funcionando |
+| "O branch estado veio vazio" | O branch `estado` foi apagado ou esvaziado. Restaure o último commit dele (o SHA aparece no log do passo "Baixar o estado" da última execução que deu certo) |
 | Não chega nada no Telegram | Rode `python -m monitor test-telegram` localmente e confira os Secrets |

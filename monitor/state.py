@@ -1,6 +1,7 @@
-"""Estado salvo em state/<loja>.json, commitado de volta pelo workflow.
+"""Estado salvo em state/<loja>.json. No GitHub Actions, a pasta state/ é o branch
+"estado", que o workflow regrava a cada rodada (um commit só, fora do main).
 
-Um produto por linha, para os diffs dos commits ficarem pequenos e legíveis.
+Um produto por linha, para os diffs ficarem pequenos e legíveis.
 
 Lojas privadas (segredo SITES_PRIVADOS) têm o estado criptografado com a chave
 STATE_KEY (Fernet) e salvo com um nome derivado da chave, para que nem o nome do

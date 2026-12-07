@@ -1,6 +1,9 @@
 # Segredos locais — NUNCA commitar
 .env
 
+# Estado: fica no branch "estado" (para rodar localmente, veja o README)
+state/
+
 # Python
 .venv/
 __pycache__/

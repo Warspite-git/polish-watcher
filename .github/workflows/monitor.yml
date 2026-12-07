@@ -28,18 +28,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: write   # só para commitar o estado
+      contents: write   # só para gravar o estado no branch "estado"
+      actions: write    # só para manter o workflow ativo (último passo)
     steps:
       # Actions fixadas por SHA (o Dependabot atualiza). persist-credentials: false
       # impede que o token de escrita fique no .git/config, ao alcance do monitor
-      # e das dependências: ele só aparece no último passo, para o push.
+      # e das dependências: ele só aparece nos dois últimos passos.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          # Ponta atual do branch (não o commit do momento do disparo): se uma execução
-          # ficou na fila atrás de outra, ela já parte do estado salvo pela anterior
-          # e não repete os mesmos alertas.
+          # Ponta atual do branch (não o commit do momento do disparo): o código mais recente.
           ref: ${{ github.ref_name }}
+
+      # O estado fica no branch "estado", fora do main, com um commit só que cada rodada
+      # substitui: o histórico do código não se enche de commits automáticos e o
+      # repositório não cresce. É sempre a ponta atual: se uma execução ficou na fila
+      # atrás de outra, ela já parte do estado salvo pela anterior e não repete alertas.
+      - name: Baixar o estado (branch estado)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: estado
+          path: state
 
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
@@ -62,29 +72,55 @@ jobs:
           LOJA: ${{ inputs.loja }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
+          # Sem o estado, todas as lojas ganhariam uma linha de base nova em silêncio
+          # (alertas perdidos, "esgotou" sem a mensagem original): melhor parar com erro.
+          if [ -z "$(find state -maxdepth 1 -type f \( -name '*.json' -o -name '*.bin' \))" ]; then
+            echo "::error::O branch estado veio vazio: o monitor não vai rodar"
+            exit 1
+          fi
           args=()
           if [ -n "$LOJA" ]; then args+=(--store "$LOJA"); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           python -m monitor run "${args[@]}"
 
-      - name: Salvar estado no repositório
+      - name: Salvar estado (branch estado)
         if: always() && steps.monitor.conclusion != 'skipped'
+        working-directory: state
         env:
           SUMMARY: ${{ steps.monitor.outputs.summary }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state
+          git add -A
           if git diff --cached --quiet; then
             echo "Estado sem mudanças."
             exit 0
           fi
-          git commit -q -m "estado: ${SUMMARY:-atualizado}"
+          # Troca o branch inteiro por um commit novo, sem pai: sem histórico, o branch não
+          # cresce (cada .bin criptografado é regravado inteiro quando muda e não comprime).
+          base=$(git rev-parse HEAD)
+          new=$(git commit-tree "$(git write-tree)" -m "estado: ${SUMMARY:-atualizado}")
           remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # --force-with-lease: só substitui se o branch ainda for o que foi baixado.
+          # As execuções nunca rodam juntas (concurrency), então isso só falha se alguém
+          # mexeu no branch no meio da rodada; aí é melhor parar do que apagar a mudança.
           for i in 1 2 3; do
-            git pull -q --rebase "$remote" "$GITHUB_REF_NAME" && git push -q "$remote" "HEAD:$GITHUB_REF_NAME" && exit 0
+            git push -q --force-with-lease="refs/heads/estado:$base" "$remote" "$new:refs/heads/estado" && exit 0
             sleep $((i * 5))
           done
           echo "::error::Não consegui enviar o estado para o repositório"
           exit 1
+
+      # O GitHub desliga workflows agendados de repositórios públicos após 60 dias sem
+      # atividade, e os commits do estado não vão mais para o main. Reativar o workflow
+      # (que já está ativo) renova esse prazo; uma vez por dia basta.
+      - name: Manter o workflow ativo
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%H)" != "12" ]; then echo "Só às 12h UTC."; exit 0; fi
+          gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/monitor.yml/enable" --silent
+          echo "Workflow reativado (prazo de inatividade renovado)."
