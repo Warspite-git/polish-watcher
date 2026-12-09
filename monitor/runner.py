@@ -17,6 +17,7 @@ from .adapters import ADAPTERS, detect_platform
 from .config import Settings, StoreConfig
 from .diff import baseline, diff_products, recent_posts, select_variant_fetches
 from .fetcher import Fetcher, FetchError
+from .links import Shortener
 from .models import (LOW_STOCK, NEW, PRICE, REPLENISH, RESTOCK, RETRACT, SOLD_OUT, STORE_CLOSED, STORE_ERROR, STORE_OPEN, STORE_RECOVERED,
                      VARIANT_RESTOCK, Alert, clean_text, describe_counts)
 from .telegram import Telegram, caption
@@ -316,10 +317,13 @@ def _deliver(alerts: List[Alert], settings: Settings, state_dir: Path, now: date
             logger.warning(f"verificação de chats do Telegram falhou: {bots['principal'].redact(str(e))}")
     failed: List[Alert] = []
     sent: List[Alert] = []
+    links = Shortener.from_env(settings.short_links)
     for key, tg in bots.items():
         items = [x for x in (_for_target(a, key) for a in queue if a.target == key) if x is not None]
         if not items:
             continue
+        if links:  # links curtos para contar cliques; se o Sink falhar, vai o link original
+            links.apply(items, key)
         try:
             failed_here = tg.send_alerts(items, settings.max_individual_alerts)
         except Exception as e:  # nunca perder os alertas por um erro inesperado

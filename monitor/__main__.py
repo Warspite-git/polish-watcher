@@ -4,6 +4,7 @@
     python -m monitor run --dry-run        mostra os alertas sem enviar e sem salvar o estado
     python -m monitor chat-id              lista os chats que falaram com o bot
     python -m monitor test-telegram        envia uma mensagem de teste
+    python -m monitor test-links --sink https://go.dominio.com.br   cria um link de teste no Sink
     python -m monitor detect <url>         detecta a plataforma de uma loja
     python -m monitor recentes --dias 3    lista o que entrou nas lojas nos últimos dias
     python -m monitor recentes --dias 3 --enviar   ...e envia um alerta por produto
@@ -123,6 +124,33 @@ def cmd_test_telegram(args) -> int:
     return 0
 
 
+def cmd_test_links(args) -> int:
+    """Cria um link de teste no Sink. Não liga nada: serve para testar antes de virar a chave."""
+    from .config import parse_short_links
+    from .links import Shortener
+    try:
+        settings = load_settings(args.config)
+        base = parse_short_links(args.sink) if args.sink else settings.short_links
+    except ConfigError as e:
+        print(e)
+        return 2
+    if not base:
+        sys.exit("Informe o endereço do Sink: --sink https://go.seudominio.com.br (ou links_curtos no sites.yaml)")
+    links = Shortener.from_env(base)
+    if not links:
+        sys.exit("SINK_TOKEN não definido (coloque no .env)")
+    store = next((s for s in settings.stores if s.enabled and not s.private), None)
+    if store is None:
+        sys.exit("Nenhuma loja pública no sites.yaml para usar como destino do teste")
+    link = links.test_link(store.url)
+    if not link:
+        print("Falhou: veja o aviso acima (token errado, domínio sem o Worker ou painel ainda não aberto uma vez).")
+        return 1
+    print(f"Link criado: {link}  →  {store.url}")
+    print("Abra no navegador: ele deve levar à loja, e o clique aparece no painel do Sink (etiqueta 'teste').")
+    return 0
+
+
 def _sample_alert(config: str):
     """Monta um alerta de exemplo a partir de um produto real do estado salvo."""
     from .models import RESTOCK, Alert
@@ -176,6 +204,10 @@ def cmd_recentes(args) -> int:
     tg.show_stock = settings.show_stock_private if privado else settings.show_stock
     if not tg.chat_id:
         sys.exit("TELEGRAM_CHAT_ID não definido")
+    from .links import Shortener
+    links = Shortener.from_env(settings.short_links)
+    if links:  # links curtos para contar cliques; se o Sink falhar, vai o link original
+        links.apply(alerts, args.grupo)
     failed = 0
     try:
         tg.send_text(f"📣 <b>Novidades dos últimos {dias} dias</b>\n"
@@ -221,6 +253,8 @@ def main(argv=None) -> int:
     chat_p.add_argument("--wait", type=int, default=0, help="espera até N segundos por uma mensagem")
     chat_p.add_argument("--save", action="store_true", help="grava o chat_id no .env (se houver só um)")
     sub.add_parser("test-telegram", help="envia mensagem de teste")
+    links_p = sub.add_parser("test-links", help="cria um link de teste no Sink (links curtos)")
+    links_p.add_argument("--sink", help="endereço do Sink (padrão: links_curtos do sites.yaml)")
     rec = sub.add_parser("recentes", help="produtos que entraram nas lojas nos últimos N dias")
     rec.add_argument("--dias", type=float, default=3)
     rec.add_argument("--store", help="só lojas cujo nome/domínio contém este texto")
@@ -242,8 +276,8 @@ def main(argv=None) -> int:
     logging.getLogger("urllib3").setLevel(logging.WARNING)
     load_dotenv()
 
-    commands = {"chat-id": cmd_chat_id, "test-telegram": cmd_test_telegram, "detect": cmd_detect,
-                "recentes": cmd_recentes}
+    commands = {"chat-id": cmd_chat_id, "test-telegram": cmd_test_telegram, "test-links": cmd_test_links,
+                "detect": cmd_detect, "recentes": cmd_recentes}
     return commands.get(args.command, cmd_run)(args)
 
 

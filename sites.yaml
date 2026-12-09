@@ -27,6 +27,9 @@ telegram:
   mostrar_estoque: false        # true = mostra a quantidade em estoque nos alertas (grupo principal)
   mostrar_estoque_privado: true # grupo privado (TELEGRAM_CHAT_ID_PRIVADO): mostra a quantidade
   sair_de_outros_grupos: true   # o bot sai de qualquer grupo que não seja o principal ou o privado
+  # Links curtos que contam cliques (Sink no Cloudflare; veja o README). Vazio = desligado.
+  # Para ligar: endereço do Sink (ex.: https://go.seudominio.com.br) + segredo SINK_TOKEN.
+  links_curtos: https://go.polishshare.com.br
 
 avancado:
   falhas_para_avisar: 8         # avisa no Telegram após N rodadas seguidas com erro (~2h)

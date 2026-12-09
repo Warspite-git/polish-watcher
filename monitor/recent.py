@@ -111,6 +111,7 @@ def collect_recent(settings: Settings, days: float, now: Optional[datetime] = No
         when = f"{local:%d/%m às %H:%M}" if p.added_at_exact else f"{local:%d/%m} (aprox.)"
         alerts.append(Alert(kind=NEW, store=store.name, store_url=store.url, name=p.name, url=p.url,
                             image=p.image, price=p.price, stock=p.stock, available=p.available,
+                            store_key=store.key, store_tag=store.hashtag, product_id=p.id, private=store.private,
                             note=f"🗓️ Adicionado em {when}", created=now.isoformat(timespec="seconds")))
     for store in {s.key: s for _, s, _ in found}.values():  # logo da loja para quem não tem foto
         _fill_missing_photos([a for a in alerts if a.store == store.name], store,

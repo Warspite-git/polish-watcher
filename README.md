@@ -188,6 +188,7 @@ O workflow `.github/workflows/monitor.yml`:
 |---|---|
 | `TELEGRAM_TOKEN` | token do @BotFather |
 | `TELEGRAM_CHAT_ID` | número descoberto com `python -m monitor chat-id` |
+| `SINK_TOKEN` | opcional: token do Sink (veja **Contagem de cliques**) |
 
 Com o GitHub CLI:
 
@@ -238,6 +239,58 @@ Para enviar novidades recentes ao grupo privado: `python -m monitor recentes --d
 
 ---
 
+## 📊 Contagem de cliques (opcional)
+
+Com este recurso ligado, os botões e links dos alertas passam por um **link curto no seu domínio** (ex.: `https://go.seudominio.com.br/k3j9x2abq7`). Quem toca vai direto para a loja, e o [Sink](https://github.com/miantiao-me/Sink), rodando de graça no Cloudflare, conta o clique. O painel do Sink mostra os cliques de cada link, por dia, país, aparelho e navegador.
+
+- **Um link por alerta e por grupo**: dá para comparar o grupo principal com o privado. Reenviar um alerta que falhou reaproveita o mesmo link.
+- **"Ver a loja"**: um link fixo por loja e por grupo.
+- **Etiquetas** em cada link: a loja, o tipo de alerta (`novidade`, `restock`, `lojaaberta`, `ver-loja`…) e o grupo (`principal` ou `privado`). O painel filtra a lista de links por etiqueta.
+- **Lojas privadas**: no painel do Sink, que só você acessa, elas aparecem com o nome real, como as outras. Nos logs públicos do Actions não vai nenhum nome de loja privada nem URL.
+- **Nunca atrasa um alerta**: se o Sink não responder em 4 s, o alerta sai com o link original e o encurtador fica desligado até o fim daquela rodada.
+
+O código de cada link é calculado com uma chave derivada do `SINK_TOKEN`. Sem o token, ninguém consegue adivinhar o link de uma loja.
+
+### 1. Subir o Sink no Cloudflare
+
+1. Faça um fork de [miantiao-me/Sink](https://github.com/miantiao-me/Sink).
+2. No Cloudflare, crie um banco **D1**, um namespace **KV** e um dataset do **Analytics Engine**.
+3. Crie um **Worker** ligado ao fork (Workers Builds). Na autorização do GitHub, escolha **Only select repositories** e marque só o fork. Build: `pnpm build`; deploy: `pnpm deploy:worker`; branch: `master`.
+4. Em **Settings → Build → Variables**: `DEPLOY_D1_DATABASE_ID` e `DEPLOY_KV_NAMESPACE_ID`. Estas variáveis vão nas variáveis de **build**, não nas de execução: no lugar errado, o deploy falha.
+5. Em **Settings → Variables and Secrets** (execução):
+   - `NUXT_SITE_TOKEN` (segredo): senha do painel e da API. Longa, aleatória e exclusiva.
+   - `NUXT_CF_ACCOUNT_ID`: o ID da conta.
+   - `NUXT_CF_API_TOKEN` (segredo): um token personalizado **só** com *Account Analytics: Read*. Nunca use a Global API Key.
+   - `NUXT_REDIRECT_STATUS_CODE` = `302`: com o 301 padrão, o navegador memoriza o redirecionamento e o segundo toque no mesmo botão não é contado.
+   - `NUXT_DISABLE_BOT_ACCESS_LOG` = `true`: tira os robôs (prévias de link) da contagem.
+   - Opcional: `NUXT_PUBLIC_HOME_URL` e `NUXT_NOT_FOUND_REDIRECT` com o convite do grupo, para quem abrir o domínio ou um link inválido.
+6. Ligue o subdomínio ao Worker (**Settings → Domains & Routes**), por exemplo `go.seudominio.com.br`.
+7. Abra `https://go.seudominio.com.br/dashboard`, entre com o `NUXT_SITE_TOKEN` e clique em **Links** uma vez. Até esse passo, a API recusa os links (HTTP 423).
+
+Não ligue nenhum bucket R2 que já exista ao Worker do Sink: ele não precisa de R2.
+
+### 2. Testar antes de ligar
+
+Coloque `SINK_TOKEN=<o NUXT_SITE_TOKEN>` no `.env` e rode:
+
+```bash
+python -m monitor test-links --sink https://go.seudominio.com.br
+```
+
+O comando cria um link de teste (etiqueta `teste`) apontando para a primeira loja do `sites.yaml`. Abra o link no navegador: ele deve levar à loja, e o clique aparece no painel. Depois, pode apagar o link no painel.
+
+### 3. Ligar
+
+```bash
+gh secret set SINK_TOKEN
+```
+
+No `sites.yaml`, em `telegram`, preencha `links_curtos: https://go.seudominio.com.br`. Para desligar, volte para `links_curtos: ""`: os alertas voltam a usar os links originais, e os links curtos já enviados continuam funcionando enquanto o Sink estiver no ar.
+
+> O Analytics Engine guarda os cliques por cerca de 3 meses. Se quiser um histórico mais longo, exporte o CSV do painel de tempos em tempos.
+
+---
+
 ## 🔐 Segurança
 
 - **Segredos** só no `.env` local (ignorado pelo git) e nos **Secrets** do GitHub. O token do bot nunca aparece nos logs: o código o remove de qualquer mensagem de erro, e o GitHub mascara os Secrets.
@@ -248,6 +301,7 @@ Para enviar novidades recentes ao grupo privado: `python -m monitor recentes --d
 - **O bot só funciona no seu grupo.** Ele só envia para o `TELEGRAM_CHAT_ID`, não responde a comandos e não lê as conversas. Se alguém adicioná-lo a outro grupo, ele sai sozinho na rodada seguinte. Isso só acontece se ele estiver no grupo configurado; se o seu grupo virar supergrupo, ele reconhece o grupo novo como seu. Em **canais** ele não sai (pode ser o seu próprio canal sendo montado): só registra um aviso no log com o ID do canal. Para impedir até o convite, desligue no @BotFather: Bot Settings → Allow Groups → off.
 - **Grupo só de avisos:** se os membros não podem enviar mensagens, o bot precisa ser **administrador** do grupo (sem nenhuma permissão extra), senão ele também não consegue enviar.
 - **Logs públicos:** como o repositório é público, qualquer pessoa vê os logs do Actions (nomes das lojas, contagens, erros). Nada sensível é registrado ali.
+- **Links curtos (opcional):** o `SINK_TOKEN` dá controle total do Sink: quem tiver o token consegue mudar o destino de qualquer link. Ele fica só no `.env` local e nos Secrets, como o token do bot. Se vazar, troque o `NUXT_SITE_TOKEN` no Cloudflare e o `SINK_TOKEN` no GitHub, e confira os destinos no painel.
 
 **Atualizar dependências manualmente:**
 
@@ -295,3 +349,4 @@ Toda a lógica de comparação, alertas, Telegram e estado é compartilhada.
 | Muitos alertas repetidos | Verifique se o passo "Salvar estado (branch estado)" do Actions está funcionando |
 | "O branch estado veio vazio" | O branch `estado` foi apagado ou esvaziado. Restaure o último commit dele (o SHA aparece no log do passo "Baixar o estado" da última execução que deu certo) |
 | Não chega nada no Telegram | Rode `python -m monitor test-telegram` localmente e confira os Secrets |
+| "links curtos desligados nesta rodada" no log | O Sink não respondeu ou recusou o pedido (os alertas saíram com o link original). `HTTP 401`: token errado. `HTTP 423`: abra o painel do Sink e clique em Links uma vez. Teste com `python -m monitor test-links` |

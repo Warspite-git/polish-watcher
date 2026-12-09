@@ -110,10 +110,21 @@ class Alert:
     private: bool = False            # alerta de loja privada: só vai para o grupo privado
     target: str = ""                 # grupo de destino desta cópia ("principal" ou "privado")
     reply_targets: Dict[str, int] = field(default_factory=dict)  # mensagem a responder/apagar em cada grupo
+    link: str = ""                   # link curto do produto neste grupo (conta cliques); vazio = url
+    store_link: str = ""             # link curto da loja neste grupo; vazio = store_url
 
     @property
     def is_store_alert(self) -> bool:
         return self.kind in STORE_KINDS
+
+    @property
+    def href(self) -> str:
+        """Endereço dos botões e links do produto: o curto, se houver."""
+        return self.link or self.url
+
+    @property
+    def store_href(self) -> str:
+        return self.store_link or self.store_url
 
     def to_dict(self) -> dict:
         return asdict(self)

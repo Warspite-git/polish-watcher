@@ -69,6 +69,8 @@ jobs:
           TELEGRAM_CHAT_ID_PRIVADO: ${{ secrets.TELEGRAM_CHAT_ID_PRIVADO }}
           SITES_PRIVADOS: ${{ secrets.SITES_PRIVADOS }}
           STATE_KEY: ${{ secrets.STATE_KEY }}
+          # links curtos (opcional): token do Sink; só vale com links_curtos preenchido no sites.yaml
+          SINK_TOKEN: ${{ secrets.SINK_TOKEN }}
           LOJA: ${{ inputs.loja }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |

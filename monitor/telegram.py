@@ -131,7 +131,7 @@ def caption(a: Alert, urgent_stock: int = 5, with_link: bool = False, show_stock
         if a.note:
             lines.append(esc(a.note))
         if with_link:
-            lines.append(f'🔗 <a href="{attr(a.store_url)}">Abrir a loja</a>')
+            lines.append(f'🔗 <a href="{attr(a.store_href)}">Abrir a loja</a>')
         lines.append(tags(a))
         return "\n".join(lines)
     lines.append(f"<b>{esc(_cut(a.name, 200))}</b>")
@@ -156,7 +156,7 @@ def caption(a: Alert, urgent_stock: int = 5, with_link: bool = False, show_stock
     if a.note:
         lines.append(esc(a.note))
     if with_link:
-        lines.append(f'🔗 <a href="{attr(a.url)}">Ver na loja</a>')
+        lines.append(f'🔗 <a href="{attr(a.href)}">Ver na loja</a>')
     lines.append(tags(a))
     return "\n".join(lines)
 
@@ -167,11 +167,11 @@ def buttons(a: Alert, urgent_stock: int = 5) -> Optional[dict]:
         return None
     row = []
     if a.is_store_alert:
-        row.append({"text": "🏪 Abrir a loja", "url": a.store_url})
+        row.append({"text": "🏪 Abrir a loja", "url": a.store_href})
     else:
         label = "🛒 Comprar agora" if is_urgent(a, urgent_stock) else ("🛒 Comprar" if a.available else "🔎 Ver produto")
-        row.append({"text": label, "url": a.url})
-        row.append({"text": "🏪 Ver a loja", "url": a.store_url})
+        row.append({"text": label, "url": a.href})
+        row.append({"text": "🏪 Ver a loja", "url": a.store_href})
     row = [b for b in row if str(b["url"]).startswith(("https://", "http://"))]
     return {"inline_keyboard": [row]} if row else None
 
@@ -196,7 +196,7 @@ def compact_line(a: Alert, index: Optional[int] = None, urgent_stock: int = 5, s
             stock = f" · 🔥 {a.stock} un." if is_urgent(a, urgent_stock) else f" · {a.stock} un."
     elif not a.available:
         stock = " · esgotado"
-    return f'{prefix}{ICONS.get(a.kind, "•")} <a href="{attr(a.url)}">{esc(_cut(a.name, 45))}</a> — {price}{stock}'
+    return f'{prefix}{ICONS.get(a.kind, "•")} <a href="{attr(a.href)}">{esc(_cut(a.name, 45))}</a> — {price}{stock}'
 
 
 def group_tags(alerts: List[Alert]) -> str:

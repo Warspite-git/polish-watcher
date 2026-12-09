@@ -72,6 +72,7 @@ class Settings:
     urgent_stock: int = 5  # selo "🔥 Só N unidades" quando o estoque está no limite ou abaixo
     show_stock: bool = True  # False = alertas não mostram a quantidade em estoque
     show_stock_private: bool = True  # idem, no grupo privado
+    short_links: str = ""  # endereço do Sink (links curtos que contam cliques); vazio = desligado
 
 
 def normalize(text: str) -> str:
@@ -139,6 +140,17 @@ def _private_entries(private_yaml: Optional[str]) -> list:
     if not isinstance(data, list):
         raise ConfigError("SITES_PRIVADOS deve ser uma lista de lojas")
     return data
+
+
+def parse_short_links(value) -> str:
+    """links_curtos: endereço https do Sink, sem caminho (ex.: https://go.minhaloja.com.br)."""
+    if not value:
+        return ""
+    raw = str(value).strip().rstrip("/")
+    parsed = urlparse(raw)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.path or parsed.query or "@" in parsed.netloc:
+        raise ConfigError(f"links_curtos deve ser um endereço https sem caminho (ex.: https://go.dominio.com.br), recebi {value!r}")
+    return raw
 
 
 def _key_or_none(raw) -> Optional[str]:
@@ -210,6 +222,7 @@ def load_settings(path: str = "sites.yaml", private_yaml: Optional[str] = None) 
         show_stock=bool(tg.get("mostrar_estoque", True)),
         show_stock_private=bool(tg.get("mostrar_estoque_privado", True)),
         guard=bool(tg.get("sair_de_outros_grupos", True)),
+        short_links=parse_short_links(tg.get("links_curtos")),
         error_alert_after=int(adv.get("falhas_para_avisar", 8)),
         max_product_pages=int(adv.get("max_paginas_produto", 15)),
     )
