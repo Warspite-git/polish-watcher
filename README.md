@@ -243,9 +243,9 @@ Para enviar novidades recentes ao grupo privado: `python -m monitor recentes --d
 
 Com este recurso ligado, os botões e links dos alertas passam por um **link curto no seu domínio** (ex.: `https://go.seudominio.com.br/k3j9x2abq7`). Quem toca vai direto para a loja, e o [Sink](https://github.com/miantiao-me/Sink), rodando de graça no Cloudflare, conta o clique. O painel do Sink mostra os cliques de cada link, por dia, país, aparelho e navegador.
 
-- **Um link por alerta e por grupo**: dá para comparar o grupo principal com o privado. Reenviar um alerta que falhou reaproveita o mesmo link.
-- **"Ver a loja"**: um link fixo por loja e por grupo.
-- **Etiquetas** em cada link: a loja, o tipo de alerta (`novidade`, `restock`, `lojaaberta`, `ver-loja`…) e o grupo (`principal` ou `privado`). O painel filtra a lista de links por etiqueta.
+- **Um link por alerta de produto e por grupo**: dá para comparar o grupo principal com o privado. Reenviar um alerta que falhou reaproveita o mesmo link.
+- **Página principal da loja** (botão "Ver a loja" e avisos de loja aberta ou fechada): um link fixo por loja e por grupo, reaproveitado sempre.
+- **Etiquetas** em cada link: a loja, o tipo de alerta (`novidade`, `restock`, `preco`…, ou `ver-loja` no link da loja) e o grupo (`principal` ou `privado`). O painel filtra a lista de links por etiqueta.
 - **Lojas privadas**: no painel do Sink, que só você acessa, elas aparecem com o nome real, como as outras. Nos logs públicos do Actions não vai nenhum nome de loja privada nem URL.
 - **Nunca atrasa um alerta**: se o Sink não responder em 4 s, o alerta sai com o link original e o encurtador fica desligado até o fim daquela rodada.
 

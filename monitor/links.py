@@ -1,7 +1,8 @@
 """Links curtos com contagem de cliques (Sink, rodando no Cloudflare).
 
-Cada alerta ganha um link curto próprio em cada grupo, e cada loja um link fixo por grupo
-para o botão "Ver a loja". O Sink conta os cliques e o painel dele mostra os números.
+Cada alerta de produto ganha um link curto próprio em cada grupo. Tudo o que leva à página
+principal da loja (botão "Ver a loja" e avisos de loja aberta/fechada) usa um link fixo por
+loja e por grupo. O Sink conta os cliques e o painel dele mostra os números.
 
 Regras:
 - o alerta nunca espera nem falha por causa disto: se o Sink não responder, o alerta sai
@@ -45,7 +46,7 @@ SKIP_KINDS = {SOLD_OUT, RETRACT, STORE_ERROR, STORE_RECOVERED}
 # etiqueta do tipo de alerta no Sink, igual às hashtags dos alertas
 KIND_TAGS = {
     "new": "novidade", "restock": "restock", "variant_restock": "restock", "replenish": "reposicao",
-    "low_stock": "ultimasunidades", "price": "preco", "store_open": "lojaaberta", "store_closed": "lojafechada",
+    "low_stock": "ultimasunidades", "price": "preco",
 }
 STORE_BUTTON_TAG = "ver-loja"
 
@@ -114,12 +115,12 @@ class Shortener:
         return base64.b32encode(digest).decode().lower()[:SLUG_LENGTH]
 
     def alert_slug(self, a: Alert, target: str) -> str:
-        """Um link por alerta e por grupo (o reenvio de um alerta que falhou usa o mesmo)."""
-        url = a.store_url if a.is_store_alert else a.url
-        return self.slug("alerta", target, a.kind, url, a.created)
+        """Um link por alerta de produto e por grupo (o reenvio de um alerta que falhou usa o mesmo)."""
+        return self.slug("alerta", target, a.kind, a.url, a.created)
 
     def store_slug(self, a: Alert, target: str) -> str:
-        """Botão "Ver a loja": um link fixo por loja e por grupo."""
+        """Página principal da loja (botão "Ver a loja", loja aberta/fechada): um link fixo
+        por loja e por grupo, reaproveitado para sempre."""
         return self.slug("loja", target, a.store_url)
 
     # --- aplicação
@@ -141,15 +142,12 @@ class Shortener:
             for a in alerts:
                 if a.kind in SKIP_KINDS:
                     continue
-                kind_tag = KIND_TAGS.get(a.kind, tag(a.kind))
-                if a.is_store_alert:  # loja aberta/fechada: o botão da loja é o próprio alerta
-                    want(a, "store_link", a.store_url, self.alert_slug(a, target), kind_tag)
-                else:
+                if not a.is_store_alert:  # loja aberta/fechada só tem o link da loja
                     if same_site(a.url, a.store_url):
-                        want(a, "link", a.url, self.alert_slug(a, target), kind_tag)
+                        want(a, "link", a.url, self.alert_slug(a, target), KIND_TAGS.get(a.kind, tag(a.kind)))
                     elif _is_web(a.url) and not a.link:
                         off_site += 1
-                    want(a, "store_link", a.store_url, self.store_slug(a, target), STORE_BUTTON_TAG)
+                want(a, "store_link", a.store_url, self.store_slug(a, target), STORE_BUTTON_TAG)
             if off_site:  # sem URL nem loja no log: só a contagem
                 logger.info(f"links curtos: {off_site} produto(s) com endereço fora do domínio da loja "
                             "ficaram com o link original")
@@ -176,7 +174,7 @@ class Shortener:
 
     def _body(self, a: Alert, target: str, url: str, slug: str, kind_tag: str) -> dict:
         store = _plain(a.store) or "loja"
-        comment = f"{store} · {kind_tag}" if a.is_store_alert or kind_tag == STORE_BUTTON_TAG \
+        comment = f"{store} · {kind_tag}" if kind_tag == STORE_BUTTON_TAG \
             else f"{store} · {_plain(a.name)[:150]} · {kind_tag}"
         store_tag = (a.store_tag.split() or [a.store])[0]
         tags = [t for t in (tag(store_tag), kind_tag, tag(target)) if t]

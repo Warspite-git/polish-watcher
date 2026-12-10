@@ -112,14 +112,24 @@ def test_store_button_link_is_one_per_store_and_group(sink):
     assert priv[0].store_link != pub[0].store_link and priv[0].link != pub[0].link
 
 
-def test_store_alert_gets_its_own_link(sink):
-    s = Shortener(BASE, TOKEN)
-    opened = alert(kind="store_open", url="", name="")
-    s.apply([opened], "principal")
-    assert opened.store_link == f"{BASE}/{s.alert_slug(opened, 'principal')}"
-    assert opened.store_link != f"{BASE}/{s.store_slug(opened, 'principal')}"
-    (body,) = sink.bodies
-    assert body["tags"] == ["lojaboa", "lojaaberta", "principal"] and body["comment"] == "Loja Boa · lojaaberta"
+def test_store_alerts_reuse_the_fixed_store_link(sink):
+    """Loja aberta/fechada leva à página principal: usa o mesmo link fixo do botão "Ver a loja",
+    em todas as rodadas, sem criar um link novo a cada aviso."""
+    product = alert()
+    Shortener(BASE, TOKEN).apply([product], "principal")
+    opened = alert(kind="store_open", url="", name="", created="2026-12-10T10:00:00+00:00")
+    closed = alert(kind="store_closed", url="", name="", created="2026-12-11T10:00:00+00:00")
+    Shortener(BASE, TOKEN).apply([opened], "principal")  # outra rodada
+    Shortener(BASE, TOKEN).apply([closed], "principal")
+    assert opened.store_link == closed.store_link == product.store_link
+    assert not opened.link and not closed.link
+    store_bodies = [b for b in sink.bodies if b["slug"] == product.store_link.rsplit("/", 1)[-1]]
+    assert len(store_bodies) == 3 and all(b == store_bodies[0] for b in store_bodies)  # o mesmo link, sem mudar
+    assert store_bodies[0]["tags"] == ["lojaboa", "ver-loja", "principal"]
+    assert store_bodies[0]["comment"] == "Loja Boa · ver-loja"
+    privado = alert(kind="store_open", url="", name="")
+    Shortener(BASE, TOKEN).apply([privado], "privado")
+    assert privado.store_link != opened.store_link  # cada grupo com o seu
 
 
 def test_alert_that_already_has_links_is_not_recreated(sink):
